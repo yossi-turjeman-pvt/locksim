@@ -1,0 +1,37 @@
+
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"   # Nuki simulator API  (wire-compatible with api.nuki.io)
+      - "3002:3002"   # Management API       (LockSim control plane)
+    volumes:
+      - ./data:/app/data   # SQLite database lives here
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/locksim.db}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      WEBHOOK_INSPECTOR_CAPACITY: ${WEBHOOK_INSPECTOR_CAPACITY:-500}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"          # Dashboard
+    environment:
+      VITE_MANAGEMENT_API: ${VITE_MANAGEMENT_API:-http://localhost:3002}
+      VITE_NUKI_API: ${VITE_NUKI_API:-http://localhost:3001}
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes: {}
